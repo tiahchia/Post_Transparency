@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Post-Transparency</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --obscure-bg: #0c0c0f;
+            --blur-heavy: rgba(255, 255, 255, 0.03);
+            --censor-red: #c41e3a;
+            --noise: rgba(255, 255, 255, 0.02);
+            --reveal: rgba(255, 255, 255, 0.9);
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--obscure-bg);
+            color: rgba(255, 255, 255, 0.4);
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* Heavy Noise Overlay */
+        .noise-layer {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1000;
+            pointer-events: none;
+            opacity: 0.05;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+        }
+
+        /* Obscured Navigation */
+        .obscure-nav {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+            backdrop-filter: blur(20px);
+            background: linear-gradient(180deg, rgba(12,12,15,0.9) 0%, transparent 100%);
+        }
+
+        .logo {
+            font-weight: 800;
+            font-size: 1.5rem;
+            color: rgba(255, 255, 255, 0.2);
+            letter-spacing: -0.05em;
+            filter: blur(1px);
+            transition: all 0.5s;
+        }
+
+        .logo:hover {
+            color: rgba(255, 255, 255, 0.8);
+            filter: blur(0);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 40px;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: rgba(255, 255, 255, 0.2);
+            text-decoration: none;
+            font-size: 0.9rem;
+            position: relative;
+            filter: blur(2px);
+            transition: all 0.4s;
+        }
+
+        .nav-links a:hover {
+            color: rgba(255, 255, 255, 0.9);
+            filter: blur(0);
+        }
+
+        /* Censored Elements */
+        .censored {
+            position: relative;
+            display: inline-block;
+            background: var(--censor-red);
+            color: transparent;
+            user-select: none;
+            padding: 0 8px;
+            transition: all 0.3s;
+        }
+
+        .censored::after {
+            content: '████';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(0, 0, 0, 0.5);
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.8em;
+        }
+
+        .censored:hover {
+            background: transparent;
+            color: inherit;
+        }
+
+        .censored:hover::after {
+            display: none;
+        }
+
+        /* Hero with Heavy Blur */
+        .obscure-hero {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .blur-container {
+            position: absolute;
+            width: 120%;
+            height: 120%;
+            background: 
+                radial-gradient(circle at 30% 30%, rgba(100, 100, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 70% 70%, rgba(255, 100, 100, 0.1) 0%, transparent 50%);
+            filter: blur(100px);
+            opacity: 0.5;
+        }
+
+        .hero-content {
+            text-align: center;
+            max-width: 800px;
+            padding: 40px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .hero-title {
+            font-size: clamp(3rem, 10vw, 8rem);
+            font-weight: 800;
+            line-height: 0.9;
+            margin-bottom: 40px;
+            letter-spacing: -0.04em;
+        }
+
+        .hero-title .obscured {
+            color: rgba(255, 255, 255, 0.1);
+            filter: blur(8px);
+            display: inline-block;
+            transition: all 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .hero-title .obscured.revealed {
+            color: rgba(255, 255, 255, 0.9);
+            filter: blur(0);
+        }
+
+        .hero-subtitle {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.9rem;
+            color: rgba(255, 255, 255, 0.3);
+            max-width: 500px;
+            margin: 0 auto;
+            line-height: 1.8;
+        }
+
+        /* Redacted Text Blocks */
+        .redacted-block {
+            max-width: 700px;
+            margin: 100px auto;
+            padding: 60px;
+            background: rgba(255, 255, 255, 0.01);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            position: relative;
+        }
+
+        .redacted-block::before {
+            content: 'CLASSIFIED';
+            position: absolute;
+            top: -10px;
+            left: 30px;
+            background: var(--obscure-bg);
+            padding: 0 15px;
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--censor-red);
+            letter-spacing: 0.3em;
+        }
+
+        .redacted-text {
+            font-size: 1.1rem;
+            line-height: 2;
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .redacted-text .redact {
+            background: rgba(0, 0, 0, 0.8);
+            color: transparent;
+            padding: 2px 8px;
+            margin: 0 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+            border-bottom: 2px solid var(--censor-red);
+        }
+
+        .redacted-text .redact:hover {
+            background: transparent;
+            color: rgba(255, 255, 255, 0.8);
+            border-bottom-color: transparent;
+        }
+
+        /* Privacy Grid */
+        .privacy-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 30px;
+            max-width: 1000px;
+            margin: 100px auto;
+            padding: 0 40px;
+        }
+
+        .privacy-cell {
+            aspect-ratio: 1;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+            cursor: pointer;
+        }
+
+        .privacy-cell::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at var(--x, 50%) var(--y, 50%), 
+                rgba(255, 255, 255, 0.1) 0%, 
+                transparent 50%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .privacy-cell:hover::before {
+            opacity: 1;
+        }
+
+        .privacy-cell .cell-content {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.2);
+            text-align: center;
+            filter: blur(4px);
+            transition: all 0.5s;
+        }
+
+        .privacy-cell:hover .cell-content {
+            filter: blur(0);
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        /* Blur Reveal Footer */
+        .obscure-footer {
+            padding: 100px 40px;
+            text-align: center;
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            margin-top: 100px;
+        }
+
+        .footer-text {
+            font-size: 4rem;
+            font-weight: 800;
+            color: rgba(255, 255, 255, 0.05);
+            filter: blur(20px);
+            transition: all 1s;
+        }
+
+        .footer-text:hover {
+            color: rgba(255, 255, 255, 0.3);
+            filter: blur(5px);
+        }
+
+        /* Dynamic Blur Cursor */
+        .blur-cursor {
+            position: fixed;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255,255,255,0.05) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 50;
+            transform: translate(-50%, -50%);
+            filter: blur(40px);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        body:hover .blur-cursor {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+    <div class="noise-layer"></div>
+    <div class="blur-cursor" id="blurCursor"></div>
+
+    <nav class="obscure-nav">
+        <div class="logo">OBSCURED</div>
+        <ul class="nav-links">
+            <li><a href="#">[REDACTED]</a></li>
+            <li><a href="#">[HIDDEN]</a></li>
+            <li><a href="#">[PRIVATE]</a></li>
+        </ul>
+    </nav>
+
+    <section class="obscure-hero">
+        <div class="blur-container"></div>
+        <div class="hero-content">
+            <h1 class="hero-title">
+                <span class="obscured">POST</span><br>
+                <span class="obscured">TRANSPARENCY</span>
+            </h1>
+            <p class="hero-subtitle">
+                In an era of total visibility, we choose obscurity as aesthetic. 
+                Privacy is not a setting—it's a <span class="censored">visual language</span>.
+            </p>
+        </div>
+    </section>
+
+    <section class="redacted-block">
+        <p class="redacted-text">
+            The modern interface demands <span class="redact">total exposure</span>. 
+            We reject this premise. Instead, we embrace 
+            <span class="redact">intentional opacity</span>, where content is revealed 
+            only through deliberate interaction. Every blurred edge is a statement: 
+            <span class="redact">not everything deserves to be seen</span>.
+        </p>
+    </section>
+
+    <section class="privacy-grid">
+        <div class="privacy-cell">
+            <div class="cell-content">DATA<br>OBSURED</div>
+        </div>
+        <div class="privacy-cell">
+            <div class="cell-content">IDENTITY<br>HIDDEN</div>
+        </div>
+        <div class="privacy-cell">
+            <div class="cell-content">TRACKING<br>BLOCKED</div>
+        </div>
+    </section>
+
+    <footer class="obscure-footer">
+        <div class="footer-text">[CONTENT UNAVAILABLE]</div>
+    </footer>
+
+    <script>
+        // Reveal letters on scroll
+        const obscured = document.querySelectorAll('.obscured');
+
+        const observerOptions = {
+            threshold: 0.5,
+            rootMargin: '0px'
+        };
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    setTimeout(() => {
+                        entry.target.classList.add('revealed');
+                    }, Math.random() * 500);
+                }
+            });
+        }, observerOptions);
+
+        obscured.forEach(el => observer.observe(el));
+
+        // Blur cursor follow
+        const cursor = document.getElementById('blurCursor');
+        let mouseX = 0, mouseY = 0;
+        let cursorX = 0, cursorY = 0;
+
+        document.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+        });
+
+        function animateCursor() {
+            cursorX += (mouseX - cursorX) * 0.1;
+            cursorY += (mouseY - cursorY) * 0.1;
+            cursor.style.left = cursorX + 'px';
+            cursor.style.top = cursorY + 'px';
+            requestAnimationFrame(animateCursor);
+        }
+        animateCursor();
+
+        // Privacy cell spotlight effect
+        document.querySelectorAll('.privacy-cell').forEach(cell => {
+            cell.addEventListener('mousemove', (e) => {
+                const rect = cell.getBoundingClientRect();
+                const x = ((e.clientX - rect.left) / rect.width) * 100;
+                const y = ((e.clientY - rect.top) / rect.height) * 100;
+                cell.style.setProperty('--x', x + '%');
+                cell.style.setProperty('--y', y + '%');
+            });
+        });
+
+        // Random redaction flicker
+        setInterval(() => {
+            const redacts = document.querySelectorAll('.redact');
+            const random = redacts[Math.floor(Math.random() * redacts.length)];
+            random.style.opacity = '0.5';
+            setTimeout(() => {
+                random.style.opacity = '1';
+            }, 100);
+        }, 3000);
+    </script>
+</body>
+</html>
